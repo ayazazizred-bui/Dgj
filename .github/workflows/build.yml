@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,3 +20,13 @@ jobs:
         with:
           name: GlassShelf-apk
           path: GlassShelf/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish release (used by the in-app updater)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CODE=$(grep -oP 'versionCode \K[0-9]+' GlassShelf/app/build.gradle)
+          NAME=$(grep -oP "versionName '\K[^']+" GlassShelf/app/build.gradle)
+          cp GlassShelf/app/build/outputs/apk/debug/app-debug.apk GlassShelf.apk
+          gh release delete "v$CODE" --cleanup-tag -y || true
+          gh release create "v$CODE" GlassShelf.apk --title "Glass Shelf $NAME" --notes "Build $CODE" --latest
